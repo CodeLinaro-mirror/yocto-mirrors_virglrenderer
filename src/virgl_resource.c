@@ -50,7 +50,9 @@ virgl_resource_destroy_func(void *val)
    if (res->ahb)
       AHardwareBuffer_release(res->ahb);
 #endif
-   if ((res->fd_type != VIRGL_RESOURCE_FD_INVALID) &&
+   if (res->fd_type == VIRGL_RESOURCE_VA_HANDLE) {
+      res->va_release(res->va_owner);
+   } else if ((res->fd_type != VIRGL_RESOURCE_FD_INVALID) &&
        (res->fd_type != VIRGL_RESOURCE_OPAQUE_HANDLE))
       close(res->fd);
 
@@ -229,6 +231,31 @@ virgl_resource_create_from_iov(uint32_t res_id,
 
    res->iov = iov;
    res->iov_count = iov_count;
+
+   return res;
+}
+
+struct virgl_resource *
+virgl_resource_create_from_va_handle(uint32_t res_id,
+                                     void *addr, void *owner,
+                                     void (*release)(void *owner), bool mappable)
+{
+   struct virgl_resource *res;
+
+   if (!owner || !release)
+      return NULL;
+
+   res = virgl_resource_create(res_id);
+   if (!res) {
+      release(owner);
+      return NULL;
+   }
+
+   res->fd_type = VIRGL_RESOURCE_VA_HANDLE;
+   res->va_handle = addr;
+   res->va_owner = owner;
+   res->va_release = release;
+   res->va_mappable = mappable;
 
    return res;
 }
