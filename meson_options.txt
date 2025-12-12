@@ -102,6 +102,27 @@ option(
 )
 
 option(
+  'rocm-experimental',
+  type : 'boolean',
+  value : 'false',
+  description : 'enable support for ROCm native context'
+)
+
+option(
+  'rocm-hsakmt-ctx-api',
+  type : 'boolean',
+  value : true,
+  description : 'require the context-based hsakmt API (must be true when ROCm is enabled)'
+)
+
+option(
+  'rocm-hsakmt-static-archive',
+  type : 'string',
+  value : '',
+  description : 'absolute path to the reviewed native libhsakmt static archive'
+)
+
+option(
   'render-server-worker',
   type : 'combo',
   value : 'auto',
