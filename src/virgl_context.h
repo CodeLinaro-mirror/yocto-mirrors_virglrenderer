@@ -84,6 +84,7 @@ struct virgl_context {
    virgl_context_fence_retire fence_retire;
 
    bool supports_fence_sharing;
+   bool supports_readonly;
 
    void (*destroy)(struct virgl_context *ctx);
 

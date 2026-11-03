@@ -468,7 +468,7 @@ int virgl_renderer_transfer_read_iov(uint32_t handle, uint32_t ctx_id,
    struct virgl_resource *res = virgl_resource_lookup(handle);
    struct vrend_transfer_info transfer_info;
 
-   if (!res)
+   if (!res || res->readonly)
       return EINVAL;
 
    transfer_info.level = level;
@@ -591,6 +591,11 @@ void virgl_renderer_ctx_attach_resource(int ctx_id, int res_handle)
    struct virgl_resource *res = virgl_resource_lookup(res_handle);
    if (!ctx || !res)
       return;
+   if (res->readonly && !ctx->supports_readonly) {
+      virgl_error("%s: context %d cannot use read-only resource %d\n",
+                  __func__, ctx_id, res_handle);
+      return;
+   }
    ctx->attach_resource(ctx, res);
 }
 
@@ -1368,6 +1373,10 @@ int virgl_renderer_resource_create_blob(const struct virgl_renderer_resource_cre
       return -EINVAL;
    }
 
+   if ((args->blob_flags & VIRGL_RENDERER_BLOB_FLAG_USE_READONLY) &&
+       args->blob_mem != VIRGL_RENDERER_BLOB_MEM_GUEST)
+      return -EINVAL;
+
    /* user resource id must be greater than 0 */
    if (args->res_handle == 0)
       return -EINVAL;
@@ -1395,6 +1404,7 @@ int virgl_renderer_resource_create_blob(const struct virgl_renderer_resource_cre
          return -ENOMEM;
 
       res->map_info = VIRGL_RENDERER_MAP_CACHE_CACHED;
+      res->readonly = args->blob_flags & VIRGL_RENDERER_BLOB_FLAG_USE_READONLY;
       return 0;
    }
 

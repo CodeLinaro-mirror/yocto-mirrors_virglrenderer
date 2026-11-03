@@ -105,6 +105,7 @@ struct virgl_resource {
 
    const struct iovec *iov;
    int iov_count;
+   bool readonly;
 
    uint32_t map_info;
 
