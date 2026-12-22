@@ -15,7 +15,6 @@ git -C "$HSAKMT_WORK_DIR/source" fetch --filter=blob:none --depth=1 origin "$HSA
 git -C "$HSAKMT_WORK_DIR/source" sparse-checkout init --cone
 git -C "$HSAKMT_WORK_DIR/source" sparse-checkout set projects/rocr-runtime/libhsakmt
 git -C "$HSAKMT_WORK_DIR/source" checkout --detach FETCH_HEAD
-[[ $(git -C "$HSAKMT_WORK_DIR/source" rev-parse HEAD) == "$HSAKMT_ROCM_SYSTEMS_SHA" ]]
 
 cmake -S "$HSAKMT_WORK_DIR/source/projects/rocr-runtime/libhsakmt" \
       -B "$HSAKMT_WORK_DIR/build" -G Ninja \

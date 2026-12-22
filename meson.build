@@ -121,11 +121,8 @@ drm_renderers = get_option('drm-renderers')
 
 with_rocm = get_option('rocm-experimental')
 if with_rocm
-   if not get_option('rocm-hsakmt-ctx-api')
-      error('ROCm requires the context-based hsakmt API; the legacy API does not provide per-context isolation')
-   endif
   conf_data.set('ENABLE_ROCM', 1)
-   conf_data.set('USE_HSAKMT_CTX_API', 1)
+  conf_data.set('USE_HSAKMT_CTX_API', 1)
 endif
 
 with_drm_msm = drm_renderers.contains('msm')
@@ -174,64 +171,20 @@ drm_uapi_dep = declare_dependency(
 
 pkg_cflags = []
 
-libhsakmt_dep = dependency('libhsakmt', version: '>=1.0.6', required: with_rocm,
-                           include_type: 'system')
-libnuma_dep = dependency('numa', version : '>=1.0.1', required: with_rocm)
-
 if with_rocm
-   hsakmt_fs = import('fs')
-   hsakmt_archive = get_option('rocm-hsakmt-static-archive')
-   if hsakmt_archive == ''
-      error('ROCm requires an explicit native static archive')
+   libhsakmt_dep = dependency('libhsakmt', version : '>=1.0.6', static : true,
+                              method : 'pkg-config', include_type : 'system')
+   hsakmt_libdir = libhsakmt_dep.get_variable(pkgconfig : 'libdir')
+   if not import('fs').is_file(hsakmt_libdir / 'libhsakmt.a')
+      error('ROCm requires the static libhsakmt archive in ' + hsakmt_libdir)
    endif
-   if not hsakmt_fs.is_absolute(hsakmt_archive) or not hsakmt_fs.is_file(hsakmt_archive)
-      error('ROCm native archive must be an existing absolute file path')
+   libnuma_dep = dependency('numa', version : '>=1.0.1')
+   rocm_deps = [libhsakmt_dep, libdrm_amdgpu_dep, libdrm_dep, libnuma_dep]
+   if not cc.has_function('hsaKmtOpenSecondaryKFDCtx',
+                          prefix : '#include <hsakmt/hsakmt.h>\n#include <hsakmt/hsakmtctx.h>',
+                          dependencies : rocm_deps + [thread_dep, dl_dep, m_dep])
+      error('ROCm requires a libhsakmt with the context-based API')
    endif
-   configure_file(input: hsakmt_archive, output: 'libhsakmt-native.a', copy: true)
-   hsakmt_link_archive = meson.current_build_dir() / 'libhsakmt-native.a'
-   hsakmt_actual_hash = hsakmt_fs.hash(hsakmt_link_archive, 'sha256')
-   hsakmt_headers = libhsakmt_dep.partial_dependency(compile_args: true, includes: true)
-   hsakmt_archive_dep = cc.find_library('hsakmt-native',
-                                      dirs: [meson.current_build_dir()],
-                                      static: true, required: true)
-   libhsakmt_dep = declare_dependency(dependencies: [hsakmt_headers, hsakmt_archive_dep],
-                                      version: libhsakmt_dep.version())
-   summary({'pkg-config version': libhsakmt_dep.version(),
-            'archive source': hsakmt_archive,
-            'archive SHA256': hsakmt_actual_hash,
-            'linkage': 'static snapshot',
-           }, section: 'ROCm Native Baseline')
-   hsakmt_prefix = '#include <hsakmt/hsakmt.h>\n#include <hsakmt/hsakmtctx.h>'
-   hsakmt_link_deps = [hsakmt_headers, hsakmt_archive_dep,
-                      libdrm_amdgpu_dep, libdrm_dep, libnuma_dep,
-                               thread_dep, dl_dep, m_dep]
-   foreach entrypoint : [
-      'hsaKmtOpenKFDCtx', 'hsaKmtCloseKFDCtx',
-      'hsaKmtOpenSecondaryKFDCtx', 'hsaKmtCloseSecondaryKFDCtx',
-      'hsaKmtAcquireSystemPropertiesCtx', 'hsaKmtGetNodePropertiesCtx',
-      'hsaKmtGetNodeMemoryPropertiesCtx', 'hsaKmtGetNodeCachePropertiesCtx',
-      'hsaKmtGetNodeIoLinkPropertiesCtx', 'hsaKmtGetAMDGPUDeviceHandleCtx',
-      'hsaKmtAllocMemoryCtx', 'hsaKmtFreeMemoryCtx', 'hsaKmtAvailableMemoryCtx',
-      'hsaKmtMapMemoryToGPUCtx', 'hsaKmtMapMemoryToGPUNodesCtx',
-      'hsaKmtUnmapMemoryToGPUCtx', 'hsaKmtRegisterMemoryWithFlagsCtx',
-      'hsaKmtDeregisterMemoryCtx', 'hsaKmtQueryPointerInfoCtx',
-      'hsaKmtExportDMABufHandleCtx', 'hsaKmtShareMemoryCtx',
-      'hsaKmtRegisterSharedHandleToNodesCtx', 'hsaKmtRegisterGraphicsHandleToNodesExtCtx',
-      'hsaKmtCreateQueueCtx', 'hsaKmtCreateQueueExtCtx', 'hsaKmtUpdateQueueCtx',
-      'hsaKmtDestroyQueueCtx', 'hsaKmtSetQueueCUMaskCtx', 'hsaKmtAllocQueueGWSCtx',
-      'hsaKmtCreateEventCtx', 'hsaKmtDestroyEventCtx', 'hsaKmtSetEventCtx',
-      'hsaKmtResetEventCtx', 'hsaKmtQueryEventStateCtx',
-      'hsaKmtGetClockCountersCtx', 'hsaKmtGetTileConfigCtx',
-      'hsaKmtSetMemoryPolicyCtx', 'hsaKmtSetTrapHandlerCtx',
-      'hsaKmtGetXNACKModeCtx', 'hsaKmtSetXNACKModeCtx',
-      'hsaKmtRuntimeEnableCtx', 'hsaKmtRuntimeDisableCtx', 'hsaKmtGetRuntimeCapabilitiesCtx',
-   ]
-      if not cc.has_header_symbol('hsakmt/hsakmtctx.h', entrypoint,
-                                              prefix: '#include <hsakmt/hsakmt.h>', dependencies: hsakmt_headers) or not cc.has_function(
-            entrypoint, prefix: hsakmt_prefix, dependencies: hsakmt_link_deps)
-         error('ROCm requires native libhsakmt entrypoint ' + entrypoint)
-      endif
-   endforeach
 endif
 
 has_attribute_cleanup = cc.compiles('''

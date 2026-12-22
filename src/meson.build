@@ -310,9 +310,7 @@ endif
 
 if with_rocm
    virgl_sources += rocm_sources
-   virgl_depends += [libhsakmt_dep]
-   virgl_depends += [libdrm_amdgpu_dep]
-   virgl_depends += [libnuma_dep]
+   virgl_depends += rocm_deps
 endif
 
 if with_render_server != ''
