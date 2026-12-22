@@ -14,7 +14,7 @@
 
 #include "drm_hw.h"
 
-#ifdef ENABLE_DRM
+#if defined(ENABLE_DRM) || defined(ENABLE_ROCM)
 
 struct drm_context;
 
@@ -93,6 +93,6 @@ struct drm_object *drm_context_get_object_from_res_id(struct drm_context *dctx,
 
 bool drm_context_res_id_unused(struct drm_context *dctx, uint32_t res_id);
 
-#endif /* ENABLE_DRM */
+#endif /* ENABLE_DRM || ENABLE_ROCM */
 
 #endif /* DRM_CONTEXT_H_ */

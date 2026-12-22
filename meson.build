@@ -125,7 +125,6 @@ if with_rocm
       error('ROCm requires the context-based hsakmt API; the legacy API does not provide per-context isolation')
    endif
   conf_data.set('ENABLE_ROCM', 1)
-  drm_renderers += 'amdgpu-experimental'
    conf_data.set('USE_HSAKMT_CTX_API', 1)
 endif
 
@@ -160,13 +159,14 @@ if with_drm_i915
 endif
 
 with_drm_renderers = drm_renderers.length() > 0
+with_drm_common = with_drm_renderers or with_rocm
 
 if with_drm_renderers
   conf_data.set('ENABLE_DRM', 1)
 endif
 
-libdrm_dep = dependency('libdrm', version : '>=2.4.50', required: with_drm_renderers or get_option('video'))
-libdrm_amdgpu_dep = dependency('libdrm_amdgpu', version : '>=2.4.121', required: with_drm_amdgpu)
+libdrm_dep = dependency('libdrm', version : '>=2.4.50', required: with_drm_common or get_option('video'))
+libdrm_amdgpu_dep = dependency('libdrm_amdgpu', version : '>=2.4.121', required: with_drm_amdgpu or with_rocm)
 conf_data.set('ENABLE_LIBDRM', libdrm_dep.found())
 drm_uapi_dep = declare_dependency(
    include_directories: include_directories('src' / 'drm' / 'drm-uapi')
@@ -432,11 +432,11 @@ endif
 
 have_vla = not cc.has_header_symbol('stdlib.h', '__STDC_NO_VLA__')
 
-if with_drm_renderers
+if with_drm_common
    if (not have_struct_attribute_packed or
        not have_struct_attribute_aligned or
        not have_vla)
-      error('DRM renderers require compiler support for VLAs, packed and aligned structs')
+      error('DRM renderers and ROCm require compiler support for VLAs, packed and aligned structs')
    endif
 
    if (['arm'].contains(target_machine.cpu_family()) and with_drm_msm)

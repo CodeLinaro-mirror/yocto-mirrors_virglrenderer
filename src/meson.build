@@ -116,11 +116,14 @@ venus_codegen = custom_target(
    command : [prog_python, '@INPUT0@', '-o', '@OUTDIR@', '@INPUT1@'],
 )
 
-drm_sources = [
+drm_common_sources = [
    'drm/drm_context.c',
    'drm/drm_fence.c',
-   'drm/drm_renderer.c',
    'drm/drm_util.c',
+]
+
+drm_sources = [
+   'drm/drm_renderer.c',
 ]
 
 drm_msm_sources = [
@@ -270,6 +273,10 @@ if with_venus
    endif
    virgl_sources += venus_codegen
    virgl_depends += [venus_dep]
+endif
+
+if with_drm_common
+   virgl_sources += drm_common_sources
 endif
 
 if with_drm_renderers
